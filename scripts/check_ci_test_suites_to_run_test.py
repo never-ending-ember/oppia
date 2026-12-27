@@ -21,6 +21,7 @@ import json
 import os
 import subprocess
 import tempfile
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import check_ci_test_suites_to_run, generate_root_files_mapping
@@ -303,32 +304,32 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         ) as f:
             f.write('exploration-player-page.module.ts')
 
-        self.root_files_mapping_file_path_swap = self.swap(
+        self.root_files_mapping_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'ROOT_FILES_MAPPING_FILE_PATH',
             root_files_mapping_file,
         )
-        self.root_files_config_file_path_swap = self.swap(
+        self.root_files_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'ROOT_FILES_CONFIG_FILE_PATH',
             root_files_config_file,
         )
-        self.lighthouse_pages_config_file_path_swap = self.swap(
+        self.lighthouse_pages_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_PAGES_CONFIG_FILE_PATH',
             lighthouse_pages_config_file,
         )
-        self.lighthouse_shards_config_file_path_swap = self.swap(
+        self.lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             lighthouse_shards_config_file,
         )
-        self.ci_test_suite_configs_directory_swap = self.swap(
+        self.ci_test_suite_configs_directory_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'CI_TEST_SUITE_CONFIGS_DIRECTORY',
             ci_test_suite_configs_directory,
         )
-        self.test_modules_mapping_directory_swap = self.swap(
+        self.test_modules_mapping_directory_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'TEST_MODULES_MAPPING_DIRECTORY',
             test_modules_mapping_directory,
@@ -342,7 +343,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
             """Mocks the main function of generate_root_files_mapping script."""
             pass
 
-        self.generate_root_files_mapping_swap = self.swap(
+        self.generate_root_files_mapping_swap = mock.patch.object(
             generate_root_files_mapping,
             'main',
             mock_generate_root_files_mapping,
@@ -479,7 +480,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         ) -> MockSubprocessPopen:
             return MockSubprocessPopen()
 
-        swap_popen = self.swap(subprocess, 'Popen', mock_popen)
+        swap_popen = mock.patch.object(subprocess, 'Popen', mock_popen)
 
         with swap_popen:
             git_diff_name_status_files = (
@@ -512,7 +513,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         ) -> MockSubprocessPopen:
             return MockSubprocessPopen()
 
-        swap_popen = self.swap(subprocess, 'Popen', mock_popen)
+        swap_popen = mock.patch.object(subprocess, 'Popen', mock_popen)
 
         with swap_popen:
             with self.assertRaisesRegex(
@@ -630,7 +631,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(shards_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(shards_config))
-        lighthouse_shards_config_file_path_swap = self.swap(
+        lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             shards_config_file,
@@ -661,7 +662,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(shards_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(shards_config))
-        lighthouse_shards_config_file_path_swap = self.swap(
+        lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             shards_config_file,
@@ -692,7 +693,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(shards_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(shards_config))
-        lighthouse_shards_config_file_path_swap = self.swap(
+        lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             shards_config_file,
@@ -726,7 +727,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(pages_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(pages_config))
-        lighthouse_pages_config_file_path_swap = self.swap(
+        lighthouse_pages_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_PAGES_CONFIG_FILE_PATH',
             pages_config_file,
@@ -741,7 +742,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(shards_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(shards_config))
-        lighthouse_shards_config_file_path_swap = self.swap(
+        lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             shards_config_file,
@@ -777,7 +778,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(pages_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(pages_config))
-        lighthouse_pages_config_file_path_swap = self.swap(
+        lighthouse_pages_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_PAGES_CONFIG_FILE_PATH',
             pages_config_file,
@@ -787,7 +788,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(shards_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(LIGHTHOUSE_PAGES_FOR_SUITES))
-        lighthouse_shards_config_file_path_swap = self.swap(
+        lighthouse_shards_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_SHARDS_CONFIG_FILE_PATH',
             shards_config_file,
@@ -835,7 +836,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         )
         with open(pages_config_file, 'w', encoding='utf-8') as f:
             f.write(json.dumps(pages_config))
-        lighthouse_pages_config_file_path_swap = self.swap(
+        lighthouse_pages_config_file_path_swap = mock.patch.object(
             check_ci_test_suites_to_run,
             'LIGHTHOUSE_PAGES_CONFIG_FILE_PATH',
             pages_config_file,
@@ -939,7 +940,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['core/constants.py', 'core/utils.py'],
@@ -973,7 +974,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['package.json'],
@@ -1007,7 +1008,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: [
@@ -1058,7 +1059,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['src/main.ts'],
@@ -1092,7 +1093,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: [
@@ -1169,7 +1170,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: [
@@ -1230,7 +1231,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['.lighthouserc.js'],
@@ -1294,7 +1295,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['.lighthouserc-desktop.js'],
@@ -1358,7 +1359,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['.lighthouserc-base.js'],
@@ -1438,7 +1439,7 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
                     self.root_files_config_file_path_swap,
                     self.generate_root_files_mapping_swap,
                 ):  # pylint: disable=line-too-long
-                    with self.swap(
+                    with mock.patch.object(
                         check_ci_test_suites_to_run,
                         'get_git_diff_name_status_files',
                         lambda *args: ['README.md'],
@@ -1484,8 +1485,8 @@ class CheckCITestSuitesToRunTests(test_utils.GenericTestBase):
         def mock_print(msg: str) -> None:
             output.append(msg)
 
-        with self.swap(os, 'environ', {}):
-            with self.swap(builtins, 'print', mock_print):
+        with mock.patch.object(os, 'environ', {}):
+            with mock.patch.object(builtins, 'print', mock_print):
                 check_ci_test_suites_to_run.output_variable_to_github_workflow(
                     'variable', 'value'
                 )

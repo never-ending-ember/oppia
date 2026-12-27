@@ -24,6 +24,7 @@ import logging
 import os
 import socket
 import sys
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import run_portserver
@@ -94,7 +95,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
             for msg in all_messages:
                 self.terminal_logs.append(msg)
 
-        self.swap_log = self.swap(logging, 'info', mock_logging)
+        self.swap_log = mock.patch.object(logging, 'info', mock_logging)
         self.terminal_err_logs: list[str] = []
 
         def mock_logging_err(*msgs: str) -> None:
@@ -102,7 +103,9 @@ class RunPortserverTests(test_utils.GenericTestBase):
             for msg in all_messages:
                 self.terminal_err_logs.append(msg)
 
-        self.swap_log_err = self.swap(logging, 'error', mock_logging_err)
+        self.swap_log_err = mock.patch.object(
+            logging, 'error', mock_logging_err
+        )
 
     def test_get_process_start_time_handles_ioerror(self) -> None:
         def mock_open(*unused_args: str, **unused_kwargs: str) -> None:
@@ -110,15 +113,17 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
         pid = 12345
 
-        swap_open = self.swap_with_checks(
+        with mock.patch.object(
             builtins,
             'open',
-            mock_open,
-            expected_args=(('/proc/{}/stat'.format(pid), 'r'),),
-        )
-
-        with swap_open:
+            side_effect=mock_open,
+        ) as swap_open:
             returned_time = run_portserver.get_process_start_time(pid)
+            swap_open.assert_called_once()
+            self.assertEqual(
+                swap_open.call_args.args,
+                ('/proc/{}/stat'.format(pid), 'r'),
+            )
         self.assertEqual(returned_time, 0)
 
     def test_get_process_start_time(self) -> None:
@@ -127,15 +132,17 @@ class RunPortserverTests(test_utils.GenericTestBase):
         )
         pid = 12345
 
-        swap_open = self.swap_with_checks(
+        with mock.patch.object(
             builtins,
             'open',
-            lambda *unused_args, **unused_kwargs: dummy_file_object,
-            expected_args=(('/proc/{}/stat'.format(pid), 'r'),),
-        )
-
-        with swap_open:
+            return_value=dummy_file_object,
+        ) as swap_open:
             returned_time = run_portserver.get_process_start_time(pid)
+            swap_open.assert_called_once()
+            self.assertEqual(
+                swap_open.call_args.args,
+                ('/proc/{}/stat'.format(pid), 'r'),
+            )
         self.assertEqual(returned_time, 11)
         dummy_file_object.close()
 
@@ -145,15 +152,17 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
         pid = 12345
 
-        swap_open = self.swap_with_checks(
+        with mock.patch.object(
             builtins,
             'open',
-            mock_open,
-            expected_args=(('/proc/{}/cmdline'.format(pid), 'r'),),
-        )
-
-        with swap_open:
+            side_effect=mock_open,
+        ) as swap_open:
             returned_text = run_portserver.get_process_command_line(pid)
+            swap_open.assert_called_once()
+            self.assertEqual(
+                swap_open.call_args.args,
+                ('/proc/{}/cmdline'.format(pid), 'r'),
+            )
         self.assertEqual(returned_text, '')
 
     def test_get_process_command_line(self) -> None:
@@ -161,15 +170,17 @@ class RunPortserverTests(test_utils.GenericTestBase):
         expected_text = dummy_file_object.read()
         pid = 12345
 
-        swap_open = self.swap_with_checks(
+        with mock.patch.object(
             builtins,
             'open',
-            lambda *unused_args, **unused_kwargs: dummy_file_object,
-            expected_args=(('/proc/{}/cmdline'.format(pid), 'r'),),
-        )
-
-        with swap_open:
+            return_value=dummy_file_object,
+        ) as swap_open:
             returned_text = run_portserver.get_process_command_line(pid)
+            swap_open.assert_called_once()
+            self.assertEqual(
+                swap_open.call_args.args,
+                ('/proc/{}/cmdline'.format(pid), 'r'),
+            )
         self.assertEqual(returned_text, expected_text)
 
         dummy_file_object.close()
@@ -180,7 +191,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def mock_socket(*unused_args: str) -> None:
             raise socket.error('Some error occurred.')
 
-        swap_socket = self.swap(socket, 'socket', mock_socket)
+        swap_socket = mock.patch.object(socket, 'socket', mock_socket)
         with swap_socket:
             returned_port = run_portserver.sock_bind(
                 port, socket.SOCK_STREAM, socket.IPPROTO_TCP
@@ -189,7 +200,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
         self.assertIsNone(returned_port)
 
     def test_socket_gets_bind_to_a_port(self) -> None:
-        swap_socket = self.swap(
+        swap_socket = mock.patch.object(
             socket, 'socket', lambda *unused_args: MockSocket()
         )
         with swap_socket:
@@ -208,7 +219,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
             def getsockname(self, *unused_args: str) -> None:  # type: ignore[override] # pylint: disable=missing-docstring
                 raise socket.error('Some error occurred.')
 
-        swap_socket = self.swap(
+        swap_socket = mock.patch.object(
             socket, 'socket', lambda *unused_args: FailingMockSocket()
         )
         with swap_socket:
@@ -219,7 +230,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
         self.assertIsNone(returned_port)
 
     def test_is_port_free(self) -> None:
-        swap_sock_bind = self.swap(
+        swap_sock_bind = mock.patch.object(
             run_portserver, 'sock_bind', lambda *unused_args: True
         )
 
@@ -230,11 +241,9 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
     def test_should_allocate_port(self) -> None:
         pid = 12345
-        swap_os_kill = self.swap_with_checks(
-            os, 'kill', lambda *unused_args: None, expected_args=((pid, 0),)
-        )
-        with swap_os_kill:
+        with mock.patch.object(os, 'kill', return_value=None) as swap_os_kill:
             result = run_portserver.should_allocate_port(pid)
+            swap_os_kill.assert_called_once_with(pid, 0)
 
         self.assertTrue(result)
 
@@ -262,12 +271,14 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def mock_kill(*unused_args: str) -> None:
             raise OSError('Some XYZ error occurred.')
 
-        swap_os_kill = self.swap_with_checks(
-            os, 'kill', mock_kill, expected_args=((pid, 0),)
-        )
-        with swap_os_kill, self.swap_log:
+        with (
+            self.swap_log,
+            mock.patch.object(
+                os, 'kill', side_effect=mock_kill
+            ) as swap_os_kill,
+        ):
             result = run_portserver.should_allocate_port(pid)
-
+            swap_os_kill.assert_called_once_with(pid, 0)
         self.assertFalse(result)
         self.assertIn(
             'Not allocating a port to a non-existent process',
@@ -289,10 +300,10 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
     def test_get_port_for_process_successfully(self) -> None:
         port = 8181
-        swap_get_process_start_time = self.swap(
+        swap_get_process_start_time = mock.patch.object(
             run_portserver, 'get_process_start_time', lambda _: 0
         )
-        swap_is_port_free = self.swap(
+        swap_is_port_free = mock.patch.object(
             run_portserver, 'is_port_free', lambda _: True
         )
 
@@ -307,10 +318,10 @@ class RunPortserverTests(test_utils.GenericTestBase):
     def test_get_port_for_process_looks_for_free_port(self) -> None:
         port1 = 8181
         port2 = 8182
-        swap_get_process_start_time = self.swap(
+        swap_get_process_start_time = mock.patch.object(
             run_portserver, 'get_process_start_time', lambda _: 1
         )
-        swap_is_port_free = self.swap(
+        swap_is_port_free = mock.patch.object(
             run_portserver, 'is_port_free', lambda _: True
         )
 
@@ -334,10 +345,10 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
     def test_get_port_for_process_handles_no_free_port(self) -> None:
         port = 8181
-        swap_get_process_start_time = self.swap(
+        swap_get_process_start_time = mock.patch.object(
             run_portserver, 'get_process_start_time', lambda _: 0
         )
-        swap_is_port_free = self.swap(
+        swap_is_port_free = mock.patch.object(
             run_portserver, 'is_port_free', lambda _: False
         )
 
@@ -372,12 +383,12 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
     def test_port_server_request_handler_handles_no_free_ports(self) -> None:
         request_handler = run_portserver.PortServerRequestHandler((8181,))
-        swap_get_port = self.swap(
+        swap_get_port = mock.patch.object(
             run_portserver.PortPool,
             'get_port_for_process',
             lambda *unused_args: 0,
         )
-        swap_should_allocate_port = self.swap(
+        swap_should_allocate_port = mock.patch.object(
             run_portserver, 'should_allocate_port', lambda _: True
         )
         with self.swap_log, swap_get_port, swap_should_allocate_port:
@@ -389,12 +400,12 @@ class RunPortserverTests(test_utils.GenericTestBase):
 
     def test_port_server_request_handler_allocates_port_to_client(self) -> None:
         request_handler = run_portserver.PortServerRequestHandler((8181,))
-        swap_get_port = self.swap(
+        swap_get_port = mock.patch.object(
             run_portserver.PortPool,
             'get_port_for_process',
             lambda *unused_args: 8080,
         )
-        swap_should_allocate_port = self.swap(
+        swap_should_allocate_port = mock.patch.object(
             run_portserver, 'should_allocate_port', lambda _: True
         )
         with self.swap_log, swap_get_port, swap_should_allocate_port:
@@ -414,7 +425,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def dummy_handler(data: bytes) -> bytes:
             return data
 
-        swap_socket = self.swap(
+        swap_socket = mock.patch.object(
             socket, 'socket', lambda *unused_args: FailingMockSocket()
         )
         error_msg = 'Failed to bind socket {}. Error: {}'.format(
@@ -430,18 +441,15 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def dummy_handler(data: bytes) -> bytes:
             return data
 
-        swap_hasattr = self.swap_with_checks(
-            builtins,
-            'hasattr',
-            lambda *unused_args: False,
-            expected_args=((socket, 'AF_UNIX'),),
-        )
-        swap_socket = self.swap(
-            socket, 'socket', lambda *unused_args: mock_socket
-        )
-
-        with swap_socket, swap_hasattr:
+        with (
+            mock.patch.object(
+                builtins, 'hasattr', return_value=False
+            ) as swap_hasattr,
+            mock.patch.object(socket, 'socket', return_value=mock_socket),
+        ):
+            swap_hasattr.reset_mock()
             server = run_portserver.Server(dummy_handler, '\08181')
+            swap_hasattr.assert_called_once_with(socket, 'AF_UNIX')
 
             connection_socket = MockSocket()
             # Here we use cast because MockSocket is a test double and does not
@@ -469,7 +477,7 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def none_handler(_data: bytes) -> Optional[bytes]:
             return None
 
-        swap_socket = self.swap(
+        swap_socket = mock.patch.object(
             socket, 'socket', lambda *unused_args: mock_socket
         )
         with swap_socket:
@@ -491,35 +499,35 @@ class RunPortserverTests(test_utils.GenericTestBase):
         def dummy_handler(data: bytes) -> bytes:
             return data
 
-        swap_hasattr = self.swap_with_checks(
-            builtins,
-            'hasattr',
-            lambda *unused_args: False,
-            expected_args=((socket, 'AF_UNIX'),),
-        )
-        swap_socket = self.swap(
-            socket, 'socket', lambda *unused_args: MockSocket()
-        )
-        swap_remove = self.swap_with_checks(
-            os, 'remove', lambda _: None, expected_args=((path,),)
-        )
-
-        with swap_socket, swap_hasattr, swap_remove:
+        with (
+            mock.patch.object(
+                builtins,
+                'hasattr',
+                return_value=False,
+            ) as swap_hasattr,
+            mock.patch.object(
+                socket, 'socket', lambda *unused_args: MockSocket()
+            ),
+            mock.patch.object(os, 'remove', return_value=None) as swap_remove,
+        ):
+            swap_hasattr.reset_mock()
             server = run_portserver.Server(dummy_handler, path)
+            swap_hasattr.assert_called_once_with(socket, 'AF_UNIX')
             # Here we use cast because server.socket is a MockSocket
             # test double,which has server_closed, but mypy sees it
             # as socket.socket.
             cast_socket = cast(MockSocket, server.socket)
             self.assertFalse(cast_socket.server_closed)
             server.close()
+            swap_remove.assert_called_once_with(path)
 
         self.assertTrue(cast_socket.server_closed)
 
     def test_null_port_ranges_while_calling_script_throws_error(self) -> None:
-        swap_server = self.swap(
+        swap_server = mock.patch.object(
             run_portserver, 'Server', lambda *unused_args: MockServer()
         )
-        swap_sys_exit = self.swap(sys, 'exit', lambda _: None)
+        swap_sys_exit = mock.patch.object(sys, 'exit', lambda _: None)
         with self.swap_log_err, swap_sys_exit, swap_server:
             run_portserver.main(args=['--portserver_static_pool', 'abc-efgh'])
 
@@ -531,10 +539,10 @@ class RunPortserverTests(test_utils.GenericTestBase):
     def test_out_of_bound_port_ranges_while_calling_script_throws_error(
         self,
     ) -> None:
-        swap_server = self.swap(
+        swap_server = mock.patch.object(
             run_portserver, 'Server', lambda *unused_args: MockServer()
         )
-        swap_sys_exit = self.swap(sys, 'exit', lambda _: None)
+        swap_sys_exit = mock.patch.object(sys, 'exit', lambda _: None)
         with self.swap_log_err, swap_sys_exit, swap_server:
             run_portserver.main(args=['--portserver_static_pool', '0-8182'])
 
@@ -544,10 +552,10 @@ class RunPortserverTests(test_utils.GenericTestBase):
         )
 
     def test_server_starts_on_calling_script_successfully(self) -> None:
-        swap_server = self.swap(
+        swap_server = mock.patch.object(
             run_portserver, 'Server', lambda *unused_args: MockServer()
         )
-        swap_sys_exit = self.swap(sys, 'exit', lambda _: None)
+        swap_sys_exit = mock.patch.object(sys, 'exit', lambda _: None)
         with self.swap_log, swap_sys_exit, swap_server:
             run_portserver.main()
 
@@ -562,12 +570,12 @@ class RunPortserverTests(test_utils.GenericTestBase):
             def run(self) -> None:  # pylint: disable=missing-docstring
                 raise KeyboardInterrupt('^C pressed.')
 
-        swap_server = self.swap(
+        swap_server = mock.patch.object(
             run_portserver,
             'Server',
             lambda *unused_args: InterruptedMockServer(),
         )
-        swap_sys_exit = self.swap(sys, 'exit', lambda _: None)
+        swap_sys_exit = mock.patch.object(sys, 'exit', lambda _: None)
         with self.swap_log, swap_sys_exit, swap_server:
             run_portserver.main(['--portserver_unix_socket_address', '8181'])
 

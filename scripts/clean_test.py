@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from unittest import mock
 
 from core.tests import test_utils
 
@@ -41,8 +42,8 @@ class CleanTests(test_utils.GenericTestBase):
         def mock_exists(unused_path: str) -> Literal[False]:
             return False
 
-        rmtree_swap = self.swap(shutil, 'rmtree', mock_rmtree)
-        exists_swap = self.swap(os.path, 'exists', mock_exists)
+        rmtree_swap = mock.patch.object(shutil, 'rmtree', mock_rmtree)
+        exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
         with rmtree_swap, exists_swap:
             clean.delete_directory_tree('dir_path')
         self.assertEqual(check_function_calls, expected_check_function_calls)
@@ -57,8 +58,8 @@ class CleanTests(test_utils.GenericTestBase):
         def mock_exists(unused_path: str) -> Literal[True]:
             return True
 
-        rmtree_swap = self.swap(shutil, 'rmtree', mock_rmtree)
-        exists_swap = self.swap(os.path, 'exists', mock_exists)
+        rmtree_swap = mock.patch.object(shutil, 'rmtree', mock_rmtree)
+        exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
         with rmtree_swap, exists_swap:
             clean.delete_directory_tree('dir_path')
         self.assertEqual(check_function_calls, expected_check_function_calls)
@@ -73,8 +74,8 @@ class CleanTests(test_utils.GenericTestBase):
         def mock_isfile(unused_path: str) -> Literal[False]:
             return False
 
-        remove_swap = self.swap(os, 'remove', mock_remove)
-        isfile_swap = self.swap(os.path, 'isfile', mock_isfile)
+        remove_swap = mock.patch.object(os, 'remove', mock_remove)
+        isfile_swap = mock.patch.object(os.path, 'isfile', mock_isfile)
         with remove_swap, isfile_swap:
             clean.delete_file('file_path')
         self.assertEqual(check_function_calls, expected_check_function_calls)
@@ -89,8 +90,8 @@ class CleanTests(test_utils.GenericTestBase):
         def mock_isfile(unused_path: str) -> Literal[True]:
             return True
 
-        remove_swap = self.swap(os, 'remove', mock_remove)
-        isfile_swap = self.swap(os.path, 'isfile', mock_isfile)
+        remove_swap = mock.patch.object(os, 'remove', mock_remove)
+        isfile_swap = mock.patch.object(os.path, 'isfile', mock_isfile)
         with remove_swap, isfile_swap:
             clean.delete_file('file_path')
         self.assertEqual(check_function_calls, expected_check_function_calls)
@@ -114,11 +115,13 @@ class CleanTests(test_utils.GenericTestBase):
         def mock_listdir(unused_path: str) -> List[str]:
             return ['some_dir', 'tmpcompiledjs_dir']
 
-        delete_dir_swap = self.swap(
+        delete_dir_swap = mock.patch.object(
             clean, 'delete_directory_tree', mock_delete_dir
         )
-        delete_file_swap = self.swap(clean, 'delete_file', mock_delete_file)
-        listdir_swap = self.swap(os, 'listdir', mock_listdir)
+        delete_file_swap = mock.patch.object(
+            clean, 'delete_file', mock_delete_file
+        )
+        listdir_swap = mock.patch.object(os, 'listdir', mock_listdir)
 
         with delete_dir_swap, delete_file_swap, listdir_swap:
             clean.main(args=[])

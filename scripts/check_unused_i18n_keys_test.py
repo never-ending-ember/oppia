@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import sys
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import check_unused_i18n_keys
@@ -80,8 +81,8 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
                 )
             return MockFile('')
 
-        walk_swap = self.swap(os, 'walk', mock_walk)
-        open_swap = self.swap(builtins, 'open', mock_open)
+        walk_swap = mock.patch.object(os, 'walk', mock_walk)
+        open_swap = mock.patch.object(builtins, 'open', mock_open)
 
         with walk_swap, open_swap:
             tokens = check_unused_i18n_keys.get_all_code_tokens()
@@ -108,28 +109,28 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
         ) -> MockFile:
             raise Exception('Mock read error.')
 
-        walk_swap = self.swap(os, 'walk', mock_walk)
-        open_swap = self.swap(builtins, 'open', mock_open)
-        log_swap = self.swap_with_checks(
-            logging,
-            'error',
-            lambda msg: None,
-            expected_args=[('Error reading ./file1.ts: Mock read error.',)],
-        )
+        walk_swap = mock.patch.object(os, 'walk', mock_walk)
+        open_swap = mock.patch.object(builtins, 'open', mock_open)
+
+        log_error_mock = mock.Mock()
+        log_swap = mock.patch.object(logging, 'error', log_error_mock)
 
         with walk_swap, open_swap, log_swap:
             tokens = check_unused_i18n_keys.get_all_code_tokens()
 
         self.assertEqual(len(tokens), 0)
+        log_error_mock.assert_called_once_with(
+            'Error reading ./file1.ts: Mock read error.'
+        )
 
     def test_check_unused_keys_raises_exception_if_en_json_missing(
         self,
     ) -> None:
-        exists_swap = self.swap_with_checks(
+        exists_mock = mock.Mock(return_value=False)
+        exists_swap = mock.patch.object(
             os.path,
             'exists',
-            lambda _: False,
-            expected_args=[(self.en_json_path,)],
+            exists_mock,
         )
 
         with (
@@ -141,6 +142,8 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
             ),
         ):
             check_unused_i18n_keys.check_unused_keys()
+
+        exists_mock.assert_called_once_with(self.en_json_path)
 
     def test_check_unused_keys_returns_false_if_all_used(self) -> None:
         en_json_data = {'I18N_KEY_1': 'value1', 'I18N_KEY_2': 'value2'}
@@ -162,14 +165,14 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
                 return MockFile(json.dumps(allowlist_data))
             raise Exception('Unexpected path: %s' % path)
 
-        exists_swap = self.swap(os.path, 'exists', mock_exists)
-        open_swap = self.swap(builtins, 'open', mock_open)
-        get_tokens_swap = self.swap(
+        exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
+        open_swap = mock.patch.object(builtins, 'open', mock_open)
+        get_tokens_swap = mock.patch.object(
             check_unused_i18n_keys,
             'get_all_code_tokens',
             lambda: {'I18N_KEY_1'},
         )
-        print_swap = self.swap(builtins, 'print', lambda _: None)
+        print_swap = mock.patch.object(builtins, 'print', lambda _: None)
 
         with exists_swap, open_swap, get_tokens_swap, print_swap:
             has_errors = check_unused_i18n_keys.check_unused_keys()
@@ -194,15 +197,15 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
                 return MockFile(json.dumps(allowlist_data))
             raise Exception('Unexpected path: %s' % path)
 
-        exists_swap = self.swap(os.path, 'exists', mock_exists)
-        open_swap = self.swap(builtins, 'open', mock_open)
-        get_tokens_swap = self.swap(
+        exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
+        open_swap = mock.patch.object(builtins, 'open', mock_open)
+        get_tokens_swap = mock.patch.object(
             check_unused_i18n_keys,
             'get_all_code_tokens',
             # KEY_2 is missing.
             lambda: {'I18N_KEY_1'},
         )
-        print_swap = self.swap(builtins, 'print', lambda _: None)
+        print_swap = mock.patch.object(builtins, 'print', lambda _: None)
 
         with exists_swap, open_swap, get_tokens_swap, print_swap:
             has_errors = check_unused_i18n_keys.check_unused_keys()
@@ -210,25 +213,25 @@ class CheckUnusedI18nKeysTests(test_utils.GenericTestBase):
         self.assertTrue(has_errors)
 
     def test_main_exits_with_error_code_if_errors_found(self) -> None:
-        check_swap = self.swap(
+        check_swap = mock.patch.object(
             check_unused_i18n_keys, 'check_unused_keys', lambda: True
         )
-        exit_swap = self.swap_with_checks(
-            sys, 'exit', lambda _: None, expected_args=[(1,)]
-        )
+        exit_mock = mock.Mock(return_value=None)
+        exit_swap = mock.patch.object(sys, 'exit', exit_mock)
 
         with check_swap, exit_swap:
             check_unused_i18n_keys.main()
+        exit_mock.assert_called_once_with(1)
 
     def test_main_does_not_exit_if_no_errors_found(self) -> None:
-        check_swap = self.swap(
+        check_swap = mock.patch.object(
             check_unused_i18n_keys, 'check_unused_keys', lambda: False
         )
 
         def mock_exit(val: int) -> None:
             raise Exception('sys.exit unexpectedly called')
 
-        exit_swap = self.swap(sys, 'exit', mock_exit)
+        exit_swap = mock.patch.object(sys, 'exit', mock_exit)
 
         with check_swap, exit_swap:
             check_unused_i18n_keys.main()

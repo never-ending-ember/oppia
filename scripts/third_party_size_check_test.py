@@ -20,6 +20,7 @@ import builtins
 import os
 import shutil
 import sys
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import third_party_size_check
@@ -35,7 +36,7 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
         def mock_print(msg: str) -> None:
             self.print_arr.append(msg)
 
-        self.print_swap = self.swap(builtins, 'print', mock_print)
+        self.print_swap = mock.patch.object(builtins, 'print', mock_print)
         if os.path.isdir(os.path.join(os.getcwd(), 'dummy_dir')):
             shutil.rmtree('dummy_dir')
         skip_files_list = '\n'.join(
@@ -68,16 +69,14 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
         shutil.rmtree('dummy_dir')
 
     def test_get_skip_files_list(self) -> None:
-        swap_open = self.swap_with_checks(
+        with mock.patch.object(
             builtins,
             'open',
-            lambda *unused_args, **unused_kwargs: self.dummy_file_object,
-            expected_args=(('.gcloudignore', 'r'),),
-        )
-
-        with swap_open:
+            return_value=self.dummy_file_object,
+        ) as swap_open:
             returned_list = third_party_size_check.get_skip_files_list()
-
+            swap_open.assert_called_once()
+            self.assertEqual(swap_open.call_args.args, ('.gcloudignore', 'r'))
         skipped_files = ['random_file.py', 'new_file.py']
         expected_skipped_files_list = [
             os.path.join(os.getcwd(), file) for file in skipped_files
@@ -86,36 +85,41 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
 
     def test_get_skip_files_list_throws_error(self) -> None:
         err = IOError('XYZ error.')
-        print_swap = self.swap_with_checks(
-            builtins, 'print', lambda _: None, expected_args=((err,),)
-        )
 
         def mock_open(*unused_args: str, **unused_kwargs: str) -> None:
             raise err
 
-        swap_open = self.swap_with_checks(
-            builtins,
-            'open',
-            mock_open,
-            expected_args=(('.gcloudignore', 'r'),),
-        )
-        swap_sys_exit = self.swap_with_checks(
-            sys, 'exit', lambda _: None, expected_args=((1,),)
-        )
-
-        with swap_open, swap_sys_exit, print_swap:
+        with (
+            mock.patch.object(
+                builtins, 'print', return_value=None
+            ) as print_swap,
+            mock.patch.object(
+                builtins, 'open', side_effect=mock_open
+            ) as swap_open,
+            mock.patch.object(sys, 'exit', return_value=None) as swap_sys_exit,
+        ):
             third_party_size_check.get_skip_files_list()
+
+            print_swap.assert_called_once_with(err)
+
+            swap_open.assert_called_once()
+            self.assertEqual(
+                swap_open.call_args.args,
+                ('.gcloudignore', 'r'),
+            )
+
+        swap_sys_exit.assert_called_once_with(1)
 
     def test_check_size_in_dir(self) -> None:
         def mock_get_skip_files_list() -> list[str]:
             return []
 
-        swap_get_skip_files_list = self.swap(
+        swap_get_skip_files_list = mock.patch.object(
             third_party_size_check,
             'get_skip_files_list',
             mock_get_skip_files_list,
         )
-        swap_third_party_dir = self.swap(
+        swap_third_party_dir = mock.patch.object(
             third_party_size_check,
             'THIRD_PARTY_PATH',
             os.path.join(os.getcwd(), 'dummy_dir'),
@@ -133,12 +137,12 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
                 os.path.join(os.getcwd(), 'dummy_dir', 'random*.py'),
             ]
 
-        swap_get_skip_files_list = self.swap(
+        swap_get_skip_files_list = mock.patch.object(
             third_party_size_check,
             'get_skip_files_list',
             mock_get_skip_files_list,
         )
-        swap_third_party_dir = self.swap(
+        swap_third_party_dir = mock.patch.object(
             third_party_size_check,
             'THIRD_PARTY_PATH',
             os.path.join(os.getcwd(), 'dummy_dir'),
@@ -150,7 +154,7 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
         )
 
     def test_check_third_party_size_pass(self) -> None:
-        swap_check_size_in_dir = self.swap(
+        swap_check_size_in_dir = mock.patch.object(
             third_party_size_check,
             '_check_size_in_dir',
             lambda *unused_args: 100,
@@ -164,14 +168,14 @@ class ThirdPartySizeCheckTests(test_utils.GenericTestBase):
         )
 
     def test_check_third_party_size_fail(self) -> None:
-        swap_check_size_in_dir = self.swap(
+        swap_check_size_in_dir = mock.patch.object(
             third_party_size_check,
             '_check_size_in_dir',
             lambda *unused_args: (
                 third_party_size_check.THIRD_PARTY_SIZE_LIMIT + 1
             ),
         )
-        swap_sys_exit = self.swap(sys, 'exit', lambda _: None)
+        swap_sys_exit = mock.patch.object(sys, 'exit', lambda _: None)
         with self.print_swap, swap_check_size_in_dir, swap_sys_exit:
             third_party_size_check.check_third_party_size()
 

@@ -20,6 +20,7 @@ import builtins
 import os
 import subprocess
 import sys
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import check_backend_test_coverage, common
@@ -38,7 +39,7 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> None:
             self.print_arr.append(msg)
 
-        self.print_swap = self.swap(builtins, 'print', mock_print)
+        self.print_swap = mock.patch.object(builtins, 'print', mock_print)
         self.env = os.environ.copy()
         self.cmd = [
             sys.executable,
@@ -63,23 +64,12 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> MockProcess:
             return MockProcess()
 
-        swap_subprocess_run = self.swap_with_checks(
-            subprocess,
-            'run',
-            mock_subprocess_run,
-            expected_args=((self.cmd,),),
-            expected_kwargs=[
-                {
-                    'capture_output': True,
-                    'encoding': 'utf-8',
-                    'env': self.env,
-                    'check': False,
-                }
-            ],
-        )
-
         with (
-            swap_subprocess_run,
+            mock.patch.object(
+                subprocess,
+                'run',
+                side_effect=mock_subprocess_run,
+            ) as swap_subprocess_run,
             self.assertRaisesRegex(
                 RuntimeError,
                 'Run backend tests before running this script. '
@@ -87,6 +77,13 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
             ),
         ):
             check_backend_test_coverage.main()
+        swap_subprocess_run.assert_called_once_with(
+            self.cmd,
+            capture_output=True,
+            encoding='utf-8',
+            env=self.env,
+            check=False,
+        )
 
     def test_failure_to_execute_coverage_command_throws_error(self) -> None:
         class MockProcess:
@@ -99,23 +96,12 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> MockProcess:
             return MockProcess()
 
-        swap_subprocess_run = self.swap_with_checks(
-            subprocess,
-            'run',
-            mock_subprocess_run,
-            expected_args=((self.cmd,),),
-            expected_kwargs=[
-                {
-                    'capture_output': True,
-                    'encoding': 'utf-8',
-                    'env': self.env,
-                    'check': False,
-                }
-            ],
-        )
-
         with (
-            swap_subprocess_run,
+            mock.patch.object(
+                subprocess,
+                'run',
+                side_effect=mock_subprocess_run,
+            ) as swap_subprocess_run,
             self.assertRaisesRegex(
                 RuntimeError,
                 'Failed to calculate coverage because subprocess failed. '
@@ -123,6 +109,13 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
             ),
         ):
             check_backend_test_coverage.main()
+        swap_subprocess_run.assert_called_once_with(
+            self.cmd,
+            capture_output=True,
+            encoding='utf-8',
+            env=self.env,
+            check=False,
+        )
 
     def test_error_in_parsing_coverage_report_throws_error(self) -> None:
         class MockProcess:
@@ -134,28 +127,24 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> MockProcess:
             return MockProcess()
 
-        swap_subprocess_run = self.swap_with_checks(
-            subprocess,
-            'run',
-            mock_subprocess_run,
-            expected_args=((self.cmd,),),
-            expected_kwargs=[
-                {
-                    'capture_output': True,
-                    'encoding': 'utf-8',
-                    'env': self.env,
-                    'check': False,
-                }
-            ],
-        )
-
         with (
-            swap_subprocess_run,
+            mock.patch.object(
+                subprocess,
+                'run',
+                side_effect=mock_subprocess_run,
+            ) as swap_subprocess_run,
             self.assertRaisesRegex(
                 RuntimeError, 'Error in parsing coverage report.'
             ),
         ):
             check_backend_test_coverage.main()
+        swap_subprocess_run.assert_called_once_with(
+            self.cmd,
+            capture_output=True,
+            encoding='utf-8',
+            env=self.env,
+            check=False,
+        )
 
     def test_overall_backend_coverage_checks_failed(self) -> None:
         class MockProcess:
@@ -167,27 +156,24 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> MockProcess:
             return MockProcess()
 
-        swap_subprocess_run = self.swap_with_checks(
+        with mock.patch.object(
             subprocess,
             'run',
-            mock_subprocess_run,
-            expected_args=((self.cmd,),),
-            expected_kwargs=[
-                {
-                    'capture_output': True,
-                    'encoding': 'utf-8',
-                    'env': self.env,
-                    'check': False,
-                }
-            ],
+            side_effect=mock_subprocess_run,
+        ) as swap_subprocess_run:
+            with mock.patch.object(
+                sys, 'exit', return_value=None
+            ) as swap_sys_exit:
+                with self.print_swap:
+                    check_backend_test_coverage.main()
+        swap_subprocess_run.assert_called_once_with(
+            self.cmd,
+            capture_output=True,
+            encoding='utf-8',
+            env=self.env,
+            check=False,
         )
-        swap_sys_exit = self.swap_with_checks(
-            sys, 'exit', lambda _: None, expected_args=((1,),)
-        )
-
-        with self.print_swap, swap_sys_exit, swap_subprocess_run:
-            check_backend_test_coverage.main()
-
+        swap_sys_exit.assert_called_once_with(1)
         self.assertIn(
             'Backend overall line coverage checks failed.', self.print_arr
         )
@@ -202,24 +188,20 @@ class CheckOverallBackendTestCoverageTests(test_utils.GenericTestBase):
         ) -> MockProcess:
             return MockProcess()
 
-        swap_subprocess_run = self.swap_with_checks(
+        with mock.patch.object(
             subprocess,
             'run',
-            mock_subprocess_run,
-            expected_args=((self.cmd,),),
-            expected_kwargs=[
-                {
-                    'capture_output': True,
-                    'encoding': 'utf-8',
-                    'env': self.env,
-                    'check': False,
-                }
-            ],
+            side_effect=mock_subprocess_run,
+        ) as swap_subprocess_run:
+            with self.print_swap:
+                check_backend_test_coverage.main()
+        swap_subprocess_run.assert_called_once_with(
+            self.cmd,
+            capture_output=True,
+            encoding='utf-8',
+            env=self.env,
+            check=False,
         )
-
-        with self.print_swap, swap_subprocess_run:
-            check_backend_test_coverage.main()
-
         self.assertIn(
             'Backend overall line coverage checks passed.', self.print_arr
         )

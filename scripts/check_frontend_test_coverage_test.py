@@ -20,6 +20,7 @@ import builtins
 import os
 import subprocess
 import sys
+from unittest import mock
 
 from core.tests import test_utils
 
@@ -69,10 +70,10 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
         ) -> None:
             self.check_function_calls['check_call_is_called'] = True
 
-        self.open_swap = self.swap(builtins, 'open', mock_open)
-        self.exists_swap = self.swap(os.path, 'exists', mock_exists)
-        self.print_swap = self.swap(builtins, 'print', mock_print)
-        self.check_call_swap = self.swap(
+        self.open_swap = mock.patch.object(builtins, 'open', mock_open)
+        self.exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
+        self.print_swap = mock.patch.object(builtins, 'print', mock_print)
+        self.check_call_swap = mock.patch.object(
             subprocess, 'check_call', mock_check_call
         )
 
@@ -172,7 +173,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts', '/opensource/oppia/file2.ts'],
@@ -186,7 +187,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
         ) -> None:
             check_function_calls['sys_exit_is_called'] = True
 
-        sys_exit_swap = self.swap(sys, 'exit', mock_sys_exit)
+        sys_exit_swap = mock.patch.object(sys, 'exit', mock_sys_exit)
         with sys_exit_swap, self.exists_swap, self.open_swap, self.print_swap:  # pylint: disable=line-too-long
             with not_fully_covered_files_swap:
                 check_frontend_test_coverage.check_coverage_changes()
@@ -198,7 +199,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
         def mock_exists(unused_path: str) -> Literal[False]:
             return False
 
-        exists_swap = self.swap(os.path, 'exists', mock_exists)
+        exists_swap = mock.patch.object(os.path, 'exists', mock_exists)
         with exists_swap:
             with self.assertRaisesRegex(
                 Exception,
@@ -224,12 +225,16 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
-            check_frontend_test_coverage, 'NOT_FULLY_COVERED_FILENAMES', []
-        )
 
         with self.exists_swap, self.open_swap, self.print_swap:
-            with not_fully_covered_files_swap, self.capture_logging() as logs:
+            with (
+                mock.patch.object(
+                    check_frontend_test_coverage,
+                    'NOT_FULLY_COVERED_FILENAMES',
+                    [],
+                ),
+                self.capture_logging() as logs,
+            ):
                 with self.assertRaisesRegex(SystemExit, '1'):
                     check_frontend_test_coverage.check_coverage_changes()
                 self.assertEqual(
@@ -249,7 +254,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts'],
@@ -282,7 +287,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts'],
@@ -323,7 +328,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/anotherfile.tsfile.ts'],
@@ -337,7 +342,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
         ) -> None:
             check_function_calls['sys_exit_is_called'] = True
 
-        sys_exit_swap = self.swap(sys, 'exit', mock_sys_exit)
+        sys_exit_swap = mock.patch.object(sys, 'exit', mock_sys_exit)
         with sys_exit_swap, self.exists_swap, self.open_swap:
             with self.print_swap, not_fully_covered_files_swap:
                 (
@@ -360,7 +365,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts', '/opensource/oppia/anotherfile.ts'],
@@ -440,7 +445,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts', '/opensource/oppia/file2.ts'],
@@ -472,7 +477,7 @@ class CheckFrontendCoverageTests(test_utils.GenericTestBase):
                 'end_of_record',
             ]
         )
-        not_fully_covered_files_swap = self.swap(
+        not_fully_covered_files_swap = mock.patch.object(
             check_frontend_test_coverage,
             'NOT_FULLY_COVERED_FILENAMES',
             ['/opensource/oppia/file.ts'],

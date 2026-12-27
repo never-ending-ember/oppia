@@ -20,6 +20,7 @@ import json
 import os
 import re
 import tempfile
+from unittest import mock
 
 from core.tests import test_utils
 from scripts import check_tests_are_captured_in_ci
@@ -74,20 +75,22 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         ) as f:
             f.write(json.dumps({'suites': ACCEPTANCE_TEST_SUITES}))
 
-        self.acceptance_ci_test_suite_config_file_path_swap = self.swap(
+        self.acceptance_ci_test_suite_config_file_path_swap = mock.patch.object(
             check_tests_are_captured_in_ci,
             'ACCEPTANCE_CI_TEST_SUITE_CONFIG_FILE_PATH',
             acceptance_ci_test_suite_config_file,
         )
-        self.acceptance_test_specs_directory_swap = self.swap(
+        self.acceptance_test_specs_directory_swap = mock.patch.object(
             check_tests_are_captured_in_ci,
             'ACCEPTANCE_TEST_SPECS_DIRECTORY',
             self.dummy_acceptance_specs_directory,
         )
-        self.playwright_acceptance_test_specs_directory_swap = self.swap(
-            check_tests_are_captured_in_ci,
-            'PLAYWRIGHT_ACCEPTANCE_TEST_SPECS_DIRECTORY',
-            self.dummy_playwright_acceptance_specs_directory,
+        self.playwright_acceptance_test_specs_directory_swap = (
+            mock.patch.object(
+                check_tests_are_captured_in_ci,
+                'PLAYWRIGHT_ACCEPTANCE_TEST_SPECS_DIRECTORY',
+                self.dummy_playwright_acceptance_specs_directory,
+            )
         )
 
     def tearDown(self) -> None:
@@ -135,7 +138,7 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         def mock_get_cwd() -> str:
             return self.temp_directory.name
 
-        os_getcwd_swap = self.swap(os, 'getcwd', mock_get_cwd)
+        os_getcwd_swap = mock.patch.object(os, 'getcwd', mock_get_cwd)
 
         with (
             self.acceptance_test_specs_directory_swap,
@@ -151,12 +154,12 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         def mock_get_cwd() -> str:
             return self.temp_directory.name
 
-        acceptance_test_suites_that_are_not_run_in_ci_swap = self.swap(
+        acceptance_test_suites_that_are_not_run_in_ci_swap = mock.patch.object(
             check_tests_are_captured_in_ci,
             'ACCEPTANCE_TEST_SUITES_THAT_ARE_NOT_RUN_IN_CI',
             ['test2/acceptance_suite2'],
         )
-        os_getcwd_swap = self.swap(os, 'getcwd', mock_get_cwd)
+        os_getcwd_swap = mock.patch.object(os, 'getcwd', mock_get_cwd)
 
         with (
             self.acceptance_test_specs_directory_swap,
@@ -181,7 +184,7 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         def mock_get_cwd() -> str:
             return self.temp_directory.name
 
-        os_getcwd_swap = self.swap(os, 'getcwd', mock_get_cwd)
+        os_getcwd_swap = mock.patch.object(os, 'getcwd', mock_get_cwd)
 
         with (
             self.acceptance_test_specs_directory_swap,
@@ -216,15 +219,17 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         ]:  # pylint: disable=line-too-long
             return ACCEPTANCE_TEST_SUITES
 
-        get_acceptance_test_suites_from_ci_config_file_swap = self.swap(
+        get_acceptance_test_suites_from_ci_config_file_swap = mock.patch.object(
             check_tests_are_captured_in_ci,
             'get_acceptance_test_suites_from_ci_config_file',
             mock_get_acceptance_test_suites_from_ci_config_file,
         )
-        get_acceptance_test_suites_from_acceptance_directory_swap = self.swap(
-            check_tests_are_captured_in_ci,
-            'get_acceptance_test_suites_from_acceptance_directory',
-            mock_get_acceptance_test_suites_from_acceptance_directory,
+        get_acceptance_test_suites_from_acceptance_directory_swap = (
+            mock.patch.object(
+                check_tests_are_captured_in_ci,
+                'get_acceptance_test_suites_from_acceptance_directory',
+                mock_get_acceptance_test_suites_from_acceptance_directory,
+            )
         )
 
         with get_acceptance_test_suites_from_ci_config_file_swap:
@@ -253,15 +258,17 @@ class CheckTestsAreCapturedInCiTest(test_utils.GenericTestBase):
         ]:  # pylint: disable=line-too-long
             return ACCEPTANCE_TEST_SUITES
 
-        get_acceptance_test_suites_from_ci_config_file_swap = self.swap(
+        get_acceptance_test_suites_from_ci_config_file_swap = mock.patch.object(
             check_tests_are_captured_in_ci,
             'get_acceptance_test_suites_from_ci_config_file',
             mock_get_acceptance_test_suites_from_ci_config_file,
         )
-        get_acceptance_test_suites_from_acceptance_directory_swap = self.swap(
-            check_tests_are_captured_in_ci,
-            'get_acceptance_test_suites_from_acceptance_directory',
-            mock_get_acceptance_test_suites_from_acceptance_directory,
+        get_acceptance_test_suites_from_acceptance_directory_swap = (
+            mock.patch.object(
+                check_tests_are_captured_in_ci,
+                'get_acceptance_test_suites_from_acceptance_directory',
+                mock_get_acceptance_test_suites_from_acceptance_directory,
+            )
         )
 
         with get_acceptance_test_suites_from_ci_config_file_swap:
